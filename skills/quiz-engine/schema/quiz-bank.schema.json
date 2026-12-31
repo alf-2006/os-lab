@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/alf-2006/os-lab/skills/quiz-engine/schema/quiz-bank.schema.json",
+  "title": "Quiz bank",
+  "description": "One file describes a whole quiz: the metadata, the papers (sets of items), and the items themselves. The engine reads items by id; a paper only lists ids in order.",
+  "type": "object",
+  "required": [
+    "version",
+    "meta",
+    "papers",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "papers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/paper"
+      }
+    },
+    "items": {
+      "type": "object",
+      "description": "Item id to item. Ids are stable: saved progress refers to them.",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "subject"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Shown in the header and on the results page."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Second line under the title, e.g. the English name of the course."
+        },
+        "subject": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string",
+          "description": "e.g. 'Second-year IT', 'Grade 12'."
+        },
+        "language": {
+          "type": "string",
+          "description": "BCP-47 code of the questions, e.g. en, ar."
+        },
+        "explanationLanguage": {
+          "type": "string",
+          "description": "BCP-47 code of the explanations. Defaults to the learner's language."
+        },
+        "direction": {
+          "enum": [
+            "rtl",
+            "ltr"
+          ],
+          "description": "Page direction. Question text can still be LTR."
+        },
+        "author": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "Where the material came from, e.g. the lecture notes."
+        }
+      }
+    },
+    "paper": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "items"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "description": "One line under the name, e.g. '50 marks - 32 items'."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "description": "An item id from items."
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "prompt",
+        "explain"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "mc",
+            "tf",
+            "pair",
+            "fill",
+            "fix",
+            "term",
+            "num",
+            "built"
+          ]
+        },
+        "section": {
+          "type": "string",
+          "description": "Groups the item on the results page, e.g. 'logic'."
+        },
+        "sectionLabel": {
+          "type": "string"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "marks": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1
+        },
+        "prompt": {
+          "type": "string",
+          "description": "The question. Use [[...]] or ___ to mark the part to fix or fill."
+        },
+        "promptTranslation": {
+          "type": "string",
+          "description": "Optional translation, hidden behind a button."
+        },
+        "explain": {
+          "type": "string",
+          "description": "Why the right answer is right. Required on every item."
+        },
+        "canonicalNote": {
+          "type": "string",
+          "description": "The answer as one model sentence, shown in feedback."
+        },
+        "source": {
+          "type": "string",
+          "description": "Where to revise it, e.g. 'lecture 4, p. 12'."
+        },
+        "preview": {
+          "type": "string",
+          "description": "Short label for the results list."
+        },
+        "followUp": {
+          "$ref": "#/$defs/followUp"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "mc",
+                  "tf",
+                  "pair"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/choiceItem"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "fill",
+                  "fix",
+                  "term"
+                ]
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/textItem"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "num"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/numItem"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "built"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/builtItem"
+          }
+        }
+      ]
+    },
+    "choiceItem": {
+      "required": [
+        "options",
+        "answer"
+      ],
+      "properties": {
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": {
+            "type": "string"
+          }
+        },
+        "answer": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Index into options."
+        },
+        "optionNotes": {
+          "type": "array",
+          "description": "One note per option: why that option is wrong. Empty string where the option is right.",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "textItem": {
+      "required": [
+        "accept"
+      ],
+      "properties": {
+        "accept": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Every acceptable answer, best first. The first one is shown as the model answer.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "traps": {
+          "type": "object",
+          "description": "A wrong answer that students actually write, mapped to why it is wrong.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "answerLanguage": {
+          "enum": [
+            "en",
+            "ar",
+            "any"
+          ],
+          "default": "en"
+        }
+      }
+    },
+    "numItem": {
+      "required": [
+        "answer"
+      ],
+      "properties": {
+        "answer": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "description": "Shown after the answer, e.g. '%' or 'ms'."
+        },
+        "percent": {
+          "type": "boolean",
+          "description": "Accept a trailing % and ignore it when comparing."
+        },
+        "traps": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "builtItem": {
+      "required": [
+        "built"
+      ],
+      "properties": {
+        "built": {
+          "type": "object",
+          "required": [
+            "plugin",
+            "spec"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "plugin": {
+              "type": "string",
+              "description": "Name of a registered plugin, e.g. 'timeline'."
+            },
+            "spec": {
+              "type": "object",
+              "description": "Everything the plugin needs: steps, given data, formulas, marks."
+            }
+          }
+        }
+      }
+    },
+    "followUp": {
+      "type": "object",
+      "description": "The no-marks example shown after feedback ('explain it with an example').",
+      "required": [
+        "context",
+        "question",
+        "options",
+        "answer",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "type": "string"
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string"
+          }
+        },
+        "answer": {
+          "type": "string",
+          "description": "Must equal one of options."
+        },
+        "note": {
+          "type": "string",
+          "description": "Shown after the learner answers the follow-up."
+        }
+      }
+    }
+  }
+}
